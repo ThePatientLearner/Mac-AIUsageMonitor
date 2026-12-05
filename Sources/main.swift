@@ -1,0 +1,1 @@
+MenuBarApp.run()
