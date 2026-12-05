@@ -55,6 +55,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.autosaveName = "io.github.thepatientlearner.aiusagemonitor"
         statusItem.button?.imagePosition = .noImage
         statusItem.button?.setAccessibilityLabel("Uso restante de Claude y Codex")
+        menu.autoenablesItems = false
         menu.delegate = self
         statusItem.menu = menu
         render()
@@ -154,11 +155,10 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// El color va por lo que *queda*: verde con margen, naranja cuando
-    /// conviene ir con cuidado, rojo cuando está casi agotado.
+    /// conviene ir con cuidado, rojo cuando está casi agotado. Colores
+    /// saturados que se leen bien en menú claro y en oscuro.
     private func color(remaining: Double) -> NSColor {
-        if remaining >= 40 { return .systemGreen }
-        if remaining >= 15 { return .systemOrange }
-        return .systemRed
+        StatusColor.remaining(remaining)
     }
 
     // MARK: - Menú
@@ -190,7 +190,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             status = "Sin datos todavía"
         }
-        menu.addItem(line(status, color: .secondaryLabelColor, size: 11))
+        menu.addItem(info(status, font: .systemFont(ofSize: 12), color: .secondaryLabelColor, height: 22))
 
         let refreshItem = NSMenuItem(title: "Actualizar ahora", action: #selector(refreshNow), keyEquivalent: "r")
         refreshItem.target = self
@@ -216,16 +216,20 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         if let snapshot = state.snapshot {
             for window in snapshot.windows {
-                let remaining = Int(window.remainingPercent.rounded())
-                menu.addItem(line("\(pad(window.name, 18))\(bar(window.remainingPercent))  \(remaining) % libre",
-                                  color: color(remaining: window.remainingPercent)))
+                let remaining = window.remainingPercent
+                menu.addItem(row(UsageRowView(name: window.name,
+                                              remaining: remaining,
+                                              color: color(remaining: remaining))))
                 if let resets = window.resetsAt {
-                    menu.addItem(line("    se reinicia \(relative(resets)) · \(absolute(resets))",
-                                      color: .secondaryLabelColor, size: 11))
+                    menu.addItem(info("se reinicia \(relative(resets)) · \(absolute(resets))",
+                                      font: .systemFont(ofSize: 12),
+                                      color: .secondaryLabelColor,
+                                      height: 18,
+                                      indent: 22))
                 }
             }
             for note in snapshot.notes {
-                menu.addItem(line(note, color: .secondaryLabelColor, size: 11))
+                menu.addItem(info(note, font: .systemFont(ofSize: 12), color: .labelColor, height: 22))
             }
 
             if snapshot.windows.count > 1 {
@@ -248,11 +252,11 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 menu.addItem(shown)
             }
         } else if state.lastError == nil {
-            menu.addItem(line("Cargando…", color: .secondaryLabelColor, size: 11))
+            menu.addItem(info("Cargando…", font: .systemFont(ofSize: 12), color: .secondaryLabelColor, height: 22))
         }
 
         if let lastError = state.lastError {
-            menu.addItem(line("⚠︎ " + lastError.message, color: .systemOrange, size: 11))
+            menu.addItem(info("⚠︎ " + lastError.message, font: .systemFont(ofSize: 12), color: StatusColor.warning, height: 22))
             if let fixTitle = lastError.fixTitle, let command = lastError.fixCommand {
                 let item = NSMenuItem(title: fixTitle, action: #selector(runFix(_:)), keyEquivalent: "")
                 item.target = self
@@ -262,36 +266,28 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func header(_ title: String) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        item.attributedTitle = NSAttributedString(string: title, attributes: [
-            .font: NSFont.systemFont(ofSize: 12, weight: .semibold),
-            .foregroundColor: NSColor.secondaryLabelColor,
-        ])
-        item.isEnabled = false
+    /// Ítem informativo con vista propia: así macOS no lo trata como
+    /// desactivado y no atenúa colores ni texto.
+    private func row(_ view: NSView) -> NSMenuItem {
+        let item = NSMenuItem()
+        item.isEnabled = true
+        item.view = view
         return item
     }
 
-    private func line(_ text: String, color: NSColor = .labelColor, size: CGFloat = 12) -> NSMenuItem {
-        let item = NSMenuItem(title: text, action: nil, keyEquivalent: "")
-        item.attributedTitle = NSAttributedString(string: text, attributes: [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: size, weight: .regular),
-            .foregroundColor: color,
-        ])
-        item.isEnabled = false
-        return item
+    private func header(_ title: String) -> NSMenuItem {
+        row(MenuTextView(text: title,
+                         font: .systemFont(ofSize: 13, weight: .semibold),
+                         color: .labelColor,
+                         height: 24))
+    }
+
+    private func info(_ text: String, font: NSFont, color: NSColor,
+                      height: CGFloat, indent: CGFloat = MenuMetrics.inset) -> NSMenuItem {
+        row(MenuTextView(text: text, font: font, color: color, height: height, indent: indent))
     }
 
     // MARK: - Formato
-
-    private func pad(_ text: String, _ width: Int) -> String {
-        text.count >= width ? text + " " : text + String(repeating: " ", count: width - text.count)
-    }
-
-    private func bar(_ remaining: Double) -> String {
-        let filled = Int((remaining / 10).rounded())
-        return String(repeating: "▰", count: filled) + String(repeating: "▱", count: 10 - filled)
-    }
 
     private func relative(_ date: Date) -> String {
         let seconds = Int(date.timeIntervalSinceNow)
