@@ -42,9 +42,10 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     static let minimumGap: TimeInterval = 60
 
     private let states = [ProviderState(ClaudeProvider()), ProviderState(CodexProvider())]
+    private let apiMenu = OpenAIAPIMenu()
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let menu = NSMenu()
-    private let queue = DispatchQueue(label: "aiusage.fetch", qos: .utility)
+    private let queue = DispatchQueue(label: "aiusage.fetch", qos: .utility, attributes: .concurrent)
     private var timer: Timer?
     private var lastAttempt: Date?
     private var menuIsOpen = false
@@ -58,6 +59,10 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.autoenablesItems = false
         menu.delegate = self
         statusItem.menu = menu
+        apiMenu.onChange = { [weak self] in
+            guard let self else { return }
+            if self.menuIsOpen { self.rebuildMenu() }
+        }
         render()
         enableLaunchAtLoginOnce()
 
@@ -79,11 +84,12 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - Datos
 
-    private var anyFetching: Bool { states.contains { $0.fetching } }
+    private var anyFetching: Bool { states.contains { $0.fetching } || apiMenu.fetching }
 
     private func refresh(force: Bool = false) {
         if !force, let lastAttempt, Date().timeIntervalSince(lastAttempt) < Self.minimumGap { return }
         lastAttempt = Date()
+        apiMenu.refresh()
         // Cada servicio va a su aire: si Codex tarda, Claude no espera.
         for state in states where !state.fetching {
             state.fetching = true
@@ -182,11 +188,14 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         menu.addItem(.separator())
+        apiMenu.appendSection(to: menu)
+
+        menu.addItem(.separator())
         let status: String
         if anyFetching {
             status = "Actualizando…"
         } else if let latest = states.compactMap(\.lastSuccess).max() {
-            status = "Actualizado \(ago(latest)) · cada 5 min"
+            status = "Límites: \(ago(latest)) · 5 min / API: 15 min"
         } else {
             status = "Sin datos todavía"
         }
@@ -210,7 +219,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func addSection(for state: ProviderState) {
         let name = state.provider.name
-        var title = name
+        var title = name == "Codex" ? "Codex · límites del plan" : name
         if let plan = state.snapshot?.plan, !plan.isEmpty { title += " · plan \(plan)" }
         menu.addItem(header(title))
 
@@ -382,6 +391,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     print("\(provider.name): \(error)")
                 }
             }
+            if !OpenAIAPIMenu.printStatus() { failed = true }
             exit(failed ? 1 : 0)
         }
 
