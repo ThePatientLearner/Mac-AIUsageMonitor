@@ -176,12 +176,19 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func rebuildMenu() {
         menu.removeAllItems()
 
+        let now = Date()
         for (index, state) in states.enumerated() {
             if index > 0 { menu.addItem(.separator()) }
-            addSection(for: state)
+            addSection(for: state, now: now)
         }
 
         menu.addItem(.separator())
+        if states.contains(where: { state in
+            state.snapshot?.windows.contains { $0.weeklyTargetRemaining(at: now) != nil } == true
+        }) {
+            menu.addItem(info("Flecha semanal · Cuota libre a ritmo uniforme",
+                              font: .systemFont(ofSize: 12), color: .secondaryLabelColor, height: 22))
+        }
         let status: String
         if anyFetching {
             status = "Actualizando…"
@@ -208,7 +215,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(quit)
     }
 
-    private func addSection(for state: ProviderState) {
+    private func addSection(for state: ProviderState, now: Date) {
         let name = state.provider.name
         var title = name
         if let plan = state.snapshot?.plan, !plan.isEmpty { title += " · plan \(plan)" }
@@ -219,7 +226,8 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let remaining = window.remainingPercent
                 menu.addItem(row(UsageRowView(name: window.name,
                                               remaining: remaining,
-                                              color: color(remaining: remaining))))
+                                              color: color(remaining: remaining),
+                                              targetRemaining: window.weeklyTargetRemaining(at: now))))
                 if let resets = window.resetsAt {
                     menu.addItem(info("se reinicia \(relative(resets)) · \(absolute(resets))",
                                       font: .systemFont(ofSize: 12),

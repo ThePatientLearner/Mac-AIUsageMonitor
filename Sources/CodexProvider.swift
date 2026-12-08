@@ -88,7 +88,8 @@ struct CodexProvider: UsageProvider {
             let minutes = Int(number(window["windowDurationMins"]) ?? 0)
             let resets = number(window["resetsAt"]).map { Date(timeIntervalSince1970: $0) }
             windows.append(UsageWindow(name: windowName(minutes: minutes),
-                                       usedPercent: used, resetsAt: resets))
+                                       usedPercent: used, resetsAt: resets,
+                                       isWeekly: minutes == 7 * 24 * 60))
         }
 
         var snapshot = UsageSnapshot(windows: windows,

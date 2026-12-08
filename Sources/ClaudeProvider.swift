@@ -178,7 +178,8 @@ struct ClaudeProvider: UsageProvider {
             let name = known.first { $0.0 == key }?.1
                 ?? key.replacingOccurrences(of: "_", with: " ").capitalized
             windows.append(UsageWindow(name: name, usedPercent: used,
-                                       resetsAt: parseDate(window["resets_at"])))
+                                       resetsAt: parseDate(window["resets_at"]),
+                                       isWeekly: key == "seven_day" || key.hasPrefix("seven_day_")))
         }
 
         var snapshot = UsageSnapshot(windows: windows)

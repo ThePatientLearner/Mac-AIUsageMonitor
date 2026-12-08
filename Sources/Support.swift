@@ -7,8 +7,18 @@ struct UsageWindow {
     let name: String
     let usedPercent: Double   // 0...100
     let resetsAt: Date?
+    let isWeekly: Bool
 
     var remainingPercent: Double { min(100, max(0, 100 - usedPercent)) }
+
+    /// En una barra de cuota libre, la referencia baja del 100 % al 0 % durante la semana.
+    func weeklyTargetRemaining(at now: Date) -> Double? {
+        guard isWeekly, let resetsAt else { return nil }
+        let secondsLeft = resetsAt.timeIntervalSince(now)
+        let week: TimeInterval = 7 * 24 * 60 * 60
+        guard secondsLeft > 0, secondsLeft <= week else { return nil }
+        return 100 * secondsLeft / week
+    }
 }
 
 struct UsageSnapshot {
