@@ -156,13 +156,15 @@ final class UsageBarView: NSView {
 }
 
 enum WeeklyPace {
-    case onTrack, recoverable, behind
+    case ahead, onTrack, recoverable, behind
 
     init(remaining: Double, target: Double) {
-        let shortfall = target - remaining
-        if shortfall <= 0 {
+        let margin = remaining - target
+        if margin >= 10 {
+            self = .ahead
+        } else if margin >= 0 {
             self = .onTrack
-        } else if shortfall <= 7 {
+        } else if margin >= -7 {
             self = .recoverable
         } else {
             self = .behind
@@ -171,6 +173,7 @@ enum WeeklyPace {
 
     var color: NSColor {
         switch self {
+        case .ahead: return .systemBlue
         case .onTrack: return NSColor(srgbRed: 0.06, green: 0.45, blue: 0.23, alpha: 1)
         case .recoverable: return StatusColor.warning
         case .behind: return StatusColor.remaining(0)
@@ -179,6 +182,7 @@ enum WeeklyPace {
 
     var description: String {
         switch self {
+        case .ahead: return "Al menos 10 puntos por encima de la cuota libre de referencia"
         case .onTrack: return "Al ritmo previsto o con margen"
         case .recoverable: return "Hasta 7 puntos por debajo de la cuota libre de referencia"
         case .behind: return "Más de 7 puntos por debajo de la cuota libre de referencia"
