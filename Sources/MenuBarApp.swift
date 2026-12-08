@@ -150,7 +150,9 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 color = (state.isStale || state.lastError != nil) ? .secondaryLabelColor
                                                                   : self.color(remaining: window.remainingPercent)
             } else {
-                value = state.lastError == nil ? "…" : "—"
+                // A completed account read can legitimately have no quota windows
+                // (for example Codex authenticated with an API key).
+                value = state.snapshot == nil && state.lastError == nil ? "…" : "—"
                 color = .secondaryLabelColor
             }
             text.append(NSAttributedString(string: value, attributes: [.font: font, .foregroundColor: color]))
