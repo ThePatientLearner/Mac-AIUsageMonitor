@@ -171,7 +171,7 @@ enum WeeklyPace {
 
     var color: NSColor {
         switch self {
-        case .onTrack: return NSColor(srgbRed: 0.02, green: 0.34, blue: 0.16, alpha: 1)
+        case .onTrack: return NSColor(srgbRed: 0.06, green: 0.45, blue: 0.23, alpha: 1)
         case .recoverable: return StatusColor.warning
         case .behind: return StatusColor.remaining(0)
         }
