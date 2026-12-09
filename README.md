@@ -10,14 +10,14 @@ usage limits you have **left**, side by side:
 `✳︎` is Claude, `</>` is Codex. The number is the percentage still available in the tightest
 limit (the 5-hour session or the weekly one), coloured green (≥ 40%) → orange (15–40%) →
 red (< 15%). Click it for every limit, a bar, and when each one resets, plus your plan and extras
-such as Codex credits.
+such as **Codex credits**.
 
 No dependencies, no Xcode, no Dock icon: plain Swift/AppKit and a build script. Checking usage
 never calls a model, so it **does not spend any of your usage**.
 
 ## How it reads usage
 
-It never asks you for a password or an API key and keeps no credentials of its own.
+Claude and Codex reuse their existing CLI logins.
 
 | Service | Source |
 | ------- | ------ |
@@ -29,15 +29,23 @@ token and writes it back to the Keychain in the same format, so the `claude` com
 terminal keeps working. If the server rejects the refresh token, the app stops trying and the
 menu offers a button that opens Terminal with `claude auth login`.
 
-Nothing is logged or sent anywhere except to Anthropic's own endpoints. Both services are
-independent: if one is not set up, the other still works and the menu says what to fix.
+The app does not log credentials or raw server responses. Claude communicates with Anthropic;
+Codex uses its own app-server. Each provider works independently.
 
 > The Claude endpoint is not a documented public API. If Anthropic changes it,
 > `Sources/ClaudeProvider.swift` will need adjusting.
 
+## API credit balances
+
+The menu opens each provider’s billing page in your default browser. Sign in there to see
+the API credits for your organization.
+
+- **Saldo API · Claude** opens [Claude Console billing](https://platform.claude.com/spending/billing).
+- **Saldo API · GPT** opens [OpenAI Platform billing](https://platform.openai.com/settings/organization/billing/overview).
+
 ## Requirements
 
-- **Apple Silicon Mac** (M1 or later) — the build is arm64-only
+- **Mac** — the build targets the machine's native architecture
 - macOS 13 or later
 - Xcode Command Line Tools (`xcode-select --install`) — **full Xcode is not needed**
 - Claude Code (`claude auth login`) and/or the Codex CLI (`codex login`), signed in
@@ -94,12 +102,24 @@ or use *System Settings → Privacy & Security → Open Anyway*.
 Sources/Support.swift         model, process and HTTP helpers
 Sources/ClaudeProvider.swift  Claude usage (Keychain login + usage endpoint)
 Sources/CodexProvider.swift   Codex usage (codex app-server)
+Sources/CodexRateLimits.swift pure Codex parsing, credits and RPC handshake
 Sources/MenuBarApp.swift      the single menu bar item and its menu
+Sources/MenuViews.swift       menu row rendering
+Tests/                       offline Codex protocol regression tests
 Tools/make-icon.swift         draws the app icon (used by build.sh)
 ```
 
 Adding another service means implementing `UsageProvider` (see `Support.swift`) and adding it to
 `states` in `MenuBarApp`.
+
+### Tests
+
+```bash
+./test.sh
+./build.sh
+```
+
+The tests use synthetic Codex responses. GitHub Actions runs the tests and builds the app on macOS.
 
 ## Note on language
 

@@ -44,7 +44,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let states = [ProviderState(ClaudeProvider()), ProviderState(CodexProvider())]
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let menu = NSMenu()
-    private let queue = DispatchQueue(label: "aiusage.fetch", qos: .utility)
+    private let queue = DispatchQueue(label: "aiusage.fetch", qos: .utility, attributes: .concurrent)
     private var timer: Timer?
     private var lastAttempt: Date?
     private var menuIsOpen = false
@@ -144,7 +144,9 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 color = (state.isStale || state.lastError != nil) ? .secondaryLabelColor
                                                                   : self.color(remaining: window.remainingPercent)
             } else {
-                value = state.lastError == nil ? "…" : "—"
+                // A completed account read can legitimately have no quota windows
+                // (for example Codex authenticated with an API key).
+                value = state.snapshot == nil && state.lastError == nil ? "…" : "—"
                 color = .secondaryLabelColor
             }
             text.append(NSAttributedString(string: value, attributes: [.font: font, .foregroundColor: color]))
@@ -188,7 +190,12 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }) {
             menu.addItem(info("Flecha semanal · Cuota libre a ritmo uniforme",
                               font: .systemFont(ofSize: 12), color: .secondaryLabelColor, height: 22))
+            menu.addItem(.separator())
         }
+        addBalanceLink("Saldo API · Claude", url: URL(string: "https://platform.claude.com/spending/billing")!)
+        addBalanceLink("Saldo API · GPT", url: URL(string: "https://platform.openai.com/settings/organization/billing/overview")!)
+
+        menu.addItem(.separator())
         let status: String
         if anyFetching {
             status = "Actualizando…"
@@ -215,9 +222,21 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(quit)
     }
 
+    private func addBalanceLink(_ title: String, url: URL) {
+        let item = NSMenuItem(title: title, action: #selector(openBalance(_:)), keyEquivalent: "")
+        item.target = self
+        item.representedObject = url
+        menu.addItem(item)
+    }
+
+    @objc private func openBalance(_ item: NSMenuItem) {
+        guard let url = item.representedObject as? URL else { return }
+        NSWorkspace.shared.open(url)
+    }
+
     private func addSection(for state: ProviderState, now: Date) {
         let name = state.provider.name
-        var title = name
+        var title = name == "Codex" ? "Codex · límites del plan" : name
         if let plan = state.snapshot?.plan, !plan.isEmpty { title += " · plan \(plan)" }
         menu.addItem(header(title))
 

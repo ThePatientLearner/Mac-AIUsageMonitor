@@ -19,6 +19,8 @@ final class MenuTextView: NSView {
         label.font = font
         label.textColor = color
         label.lineBreakMode = .byTruncatingTail
+        // Long scope/error text remains available without widening the menu bar.
+        toolTip = text
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)
         NSLayoutConstraint.activate([
